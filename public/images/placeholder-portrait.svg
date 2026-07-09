@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
+  <rect width="400" height="500" fill="#1b171a"/>
+  <rect x="1" y="1" width="398" height="498" fill="none" stroke="#2e282b" stroke-width="2"/>
+  <circle cx="200" cy="185" r="70" fill="#2e282b"/>
+  <path d="M80 430 q0 -110 120 -110 t120 110 z" fill="#2e282b"/>
+  <circle cx="200" cy="185" r="69" fill="none" stroke="#3d3438" stroke-width="2"/>
+  <g transform="translate(160 320)">
+    <rect x="0" y="14" width="80" height="52" rx="8" fill="#131013" stroke="#721121" stroke-width="3"/>
+    <circle cx="40" cy="40" r="16" fill="none" stroke="#721121" stroke-width="3"/>
+    <rect x="26" y="4" width="28" height="12" rx="4" fill="#721121"/>
+  </g>
+  <text x="200" y="472" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="17" fill="#a49a9d">portrait coming soon</text>
+</svg>

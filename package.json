@@ -1,0 +1,14 @@
+{
+  "name": "the-candid-people",
+  "version": "1.0.0",
+  "description": "The Candid People - photography portfolio website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "backup": "bash scripts/backup.sh"
+  },
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
