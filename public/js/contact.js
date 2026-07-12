@@ -101,7 +101,7 @@
       pickedBox.hidden = false;
     } else if (selectedDate) {
       const [y, m, d] = selectedDate.split('-').map(Number);
-      pickedText.textContent = `${d} ${MONTHS[m - 1]} ${y} — now pick a time below`;
+      pickedText.textContent = `${d} ${MONTHS[m - 1]} ${y} · pick a time below`;
       pickedBox.hidden = false;
     } else pickedBox.hidden = true;
   }
