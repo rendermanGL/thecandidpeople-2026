@@ -12,6 +12,7 @@ const { login, logout, requireAdmin, invalidateOtherSessions } = require('./lib/
 const { CATEGORIES } = require('./lib/site');
 const pages = require('./lib/pages');
 const admin = require('./lib/adminPages');
+const ugc = require('./lib/ugc');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -31,7 +32,8 @@ app.use((req, res, next) => {
     "script-src 'self' https://cdn.jsdelivr.net; " +
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
     "font-src https://fonts.gstatic.com; " +
-    "img-src 'self' data:; " +
+    "img-src 'self' data: blob:; " +
+    "media-src 'self' blob:; " +
     "connect-src 'self'; " +
     "base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'");
   if (SECURE_COOKIES) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -144,6 +146,17 @@ app.get('/blog/:slug', (req, res, next) => {
 app.get('/about', (req, res) => res.send(pages.about()));
 
 app.get('/contact', (req, res) => res.send(pages.contact()));
+
+app.get('/ugc', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.send(pages.ugc({
+    comingSoon: ugc.isComingSoon(),
+    videos: ugc.listPublished()
+  }));
+});
+
+// Uploaded films stay in data/uploads/ugc. Range responses let players scrub.
+app.get('/media/ugc/:filename', (req, res) => ugc.serveMedia(req, res));
 
 /* ---------------- Public APIs ---------------- */
 
@@ -259,7 +272,9 @@ app.get('/admin/logout', (req, res) => {
   res.redirect('/admin');
 });
 
-app.get('/admin/dashboard', requireAdmin, (req, res) => res.send(admin.dashboard(req.admin.username, req.admin.prev_login)));
+app.get('/admin/dashboard', requireAdmin, (req, res) => res.send(admin.dashboard(
+  req.admin.username, req.admin.prev_login, { ugcComingSoon: ugc.isComingSoon() }
+)));
 app.get('/admin/blog/new', requireAdmin, (req, res) => res.send(admin.editor(null)));
 app.get('/admin/blog/edit/:id', requireAdmin, (req, res, next) => {
   const post = db.prepare('SELECT * FROM posts WHERE id=?').get(Number(req.params.id));
@@ -416,6 +431,69 @@ api.post('/password', (req, res) => {
   res.json({ ok: true });
 });
 
+function ugcId(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) {
+    res.status(400).json({ error: 'Unknown video.' });
+    return null;
+  }
+  return id;
+}
+function ugcWrite(req, res, save) {
+  ugc.readMultipart(req).then(parsed => {
+    res.json({ ok: true, ...save(parsed) });
+  }).catch(err => ugc.sendError(res, err));
+}
+
+api.get('/ugc', (req, res) => {
+  res.json({
+    coming_soon: ugc.isComingSoon(),
+    categories: ugc.CATEGORIES,
+    videos: ugc.listAdmin()
+  });
+});
+api.post('/ugc/settings', (req, res) => {
+  ugc.setComingSoon(!!(req.body && req.body.coming_soon));
+  res.json({ ok: true, coming_soon: ugc.isComingSoon() });
+});
+api.post('/ugc/reorder', (req, res) => {
+  const id = Number(req.body && req.body.id);
+  if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Unknown video.' });
+  try {
+    res.json({ ok: true, ...ugc.moveVideo(id, req.body && req.body.direction) });
+  } catch (err) { ugc.sendError(res, err); }
+});
+api.post('/ugc', rateLimit('ugc-upload', 40, 60 * 60 * 1000), (req, res) => {
+  ugcWrite(req, res, parsed => ugc.createVideo(parsed));
+});
+api.post('/ugc/:id/publish', (req, res) => {
+  const id = ugcId(req, res);
+  if (!id) return;
+  try {
+    if (!ugc.setStatus(id, 'published')) return res.status(404).json({ error: 'That video was not found.' });
+    res.json({ ok: true });
+  } catch (err) { ugc.sendError(res, err); }
+});
+api.post('/ugc/:id/unpublish', (req, res) => {
+  const id = ugcId(req, res);
+  if (!id) return;
+  try {
+    if (!ugc.setStatus(id, 'draft')) return res.status(404).json({ error: 'That video was not found.' });
+    res.json({ ok: true });
+  } catch (err) { ugc.sendError(res, err); }
+});
+api.post('/ugc/:id', rateLimit('ugc-upload', 40, 60 * 60 * 1000), (req, res) => {
+  const id = ugcId(req, res);
+  if (!id) return;
+  ugcWrite(req, res, parsed => ugc.updateVideo(id, parsed));
+});
+api.delete('/ugc/:id', (req, res) => {
+  const id = ugcId(req, res);
+  if (!id) return;
+  if (!ugc.removeVideo(id)) return res.status(404).json({ error: 'That video was not found.' });
+  res.json({ ok: true });
+});
+
 app.use('/api/admin', api);
 
 /* ---------------- SEO: robots + sitemap ---------------- */
@@ -423,7 +501,7 @@ app.get('/robots.txt', (req, res) => {
   res.type('text/plain').send(`User-agent: *\nDisallow: /admin\nDisallow: /api\nSitemap: ${SITE.url}/sitemap.xml\n`);
 });
 app.get('/sitemap.xml', (req, res) => {
-  const staticPages = ['/', '/about', '/blog', '/contact', ...CATEGORIES.map(c => `/portfolio/${c.slug}`)];
+  const staticPages = ['/', '/about', '/blog', '/ugc', '/contact', ...CATEGORIES.map(c => `/portfolio/${c.slug}`)];
   const posts = db.prepare(`SELECT slug, updated_at FROM posts WHERE status='published'`).all();
   const urls = [
     ...staticPages.map(p => `<url><loc>${SITE.url}${p}</loc></url>`),
@@ -448,4 +526,7 @@ app.use((err, req, res, next) => {
 process.on('uncaughtException', err => { console.error('FATAL', err); process.exit(1); });
 process.on('unhandledRejection', err => { console.error('FATAL (rejection)', err); process.exit(1); });
 
-app.listen(PORT, () => console.log(`The Candid People running at ${SITE.url} (port ${PORT})`));
+const server = app.listen(PORT, () => console.log(`The Candid People running at ${SITE.url} (port ${PORT})`));
+// Large UGC uploads need longer than Node's default request timeout.
+server.requestTimeout = 20 * 60 * 1000;
+server.headersTimeout = 21 * 60 * 1000;

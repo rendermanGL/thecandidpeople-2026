@@ -25,6 +25,7 @@
     b.classList.add('active');
     $('#tab-' + b.dataset.tab).classList.add('active');
     location.hash = b.dataset.tab;
+    b.scrollIntoView({ inline: 'center', block: 'nearest' });
   }));
   if (location.hash) {
     const b = document.querySelector(`.admin-nav button[data-tab="${location.hash.slice(1)}"]`);
@@ -32,9 +33,9 @@
   }
 
   /* Modal helper */
-  function modal(html) {
+  function modal(html, className) {
     const root = $('#modal-root');
-    root.innerHTML = `<div class="modal-overlay"><div class="modal">${html}</div></div>`;
+    root.innerHTML = `<div class="modal-overlay"><div class="modal${className ? ' ' + className : ''}">${html}</div></div>`;
     root.querySelector('.modal-overlay').addEventListener('click', e => { if (e.target.classList.contains('modal-overlay')) root.innerHTML = ''; });
     return root;
   }
@@ -340,5 +341,333 @@
     } catch (err) { st.textContent = err.message; st.className = 'err'; }
   });
 
+  /* ---------- UGC ---------- */
+  let ugcVideos = [];
+  let ugcCategories = [];
+  let ugcLoad = 0;
+  let ugcBusy = false;
+
+  function ugcLabel(slug) {
+    const found = ugcCategories.find(c => c.slug === slug);
+    return found ? found.label : slug;
+  }
+  function uploadForm(url, fd, bar, label) {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.upload.onprogress = e => {
+        if (!e.lengthComputable) return;
+        const pct = Math.min(100, Math.round(e.loaded / e.total * 100));
+        if (bar) {
+          bar.style.width = pct + '%';
+          const wrap = bar.parentElement;
+          if (wrap) wrap.setAttribute('aria-valuenow', String(pct));
+        }
+        if (label) label.textContent = pct < 100 ? `Uploading ${pct}%` : 'Saving…';
+      };
+      xhr.onload = () => {
+        let body = {};
+        try { body = JSON.parse(xhr.responseText || '{}'); } catch { /* ignore */ }
+        if (xhr.status === 401) { location.href = '/admin'; reject(new Error('logged out')); return; }
+        if (xhr.status >= 200 && xhr.status < 300) resolve(body);
+        else reject(new Error(body.error || 'Upload failed'));
+      };
+      xhr.onerror = () => reject(new Error('Upload failed. Check your connection and try again.'));
+      xhr.send(fd);
+    });
+  }
+  function capturePoster(file) {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const url = URL.createObjectURL(file);
+      const video = document.createElement('video');
+      video.muted = true;
+      video.playsInline = true;
+      video.preload = 'auto';
+      video.src = url;
+      video.style.cssText = 'position:fixed;left:-9999px;width:2px;height:2px;opacity:0';
+      document.body.appendChild(video);
+      const finish = (err, blob) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        URL.revokeObjectURL(url);
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+        video.remove();
+        if (err) reject(err); else resolve(blob);
+      };
+      const timer = setTimeout(() => finish(new Error('timeout')), 8000);
+      const draw = () => {
+        const w = video.videoWidth, h = video.videoHeight;
+        if (!w || !h) return finish(new Error('nodim'));
+        const scale = Math.min(1, 900 / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(2, Math.round(w * scale));
+        canvas.height = Math.max(2, Math.round(h * scale));
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => blob ? finish(null, blob) : finish(new Error('blob')), 'image/jpeg', 0.82);
+      };
+      video.addEventListener('error', () => finish(new Error('video')));
+      video.addEventListener('loadeddata', () => {
+        const t = Number.isFinite(video.duration) ? Math.min(0.4, Math.max(0, video.duration * 0.12)) : 0;
+        if (t > 0) {
+          const onSeeked = () => { video.removeEventListener('seeked', onSeeked); draw(); };
+          video.addEventListener('seeked', onSeeked);
+          try { video.currentTime = t; } catch { draw(); }
+        } else draw();
+      }, { once: true });
+    });
+  }
+  function showUgcPreview() {
+    const form = $('#ugc-form');
+    const box = $('#ugc-preview');
+    const thumb = form.querySelector('input[name="thumb"]').files[0];
+    const video = form.querySelector('input[name="video"]').files[0];
+    box.replaceChildren();
+    const file = thumb && thumb.size ? thumb : (video && video.size ? video : null);
+    if (!file) { box.hidden = true; return; }
+    box.hidden = false;
+    const image = file.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name);
+    if (image) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.src = URL.createObjectURL(file);
+      box.appendChild(img);
+    } else {
+      const el = document.createElement('video');
+      el.muted = true;
+      el.playsInline = true;
+      el.preload = 'metadata';
+      el.src = URL.createObjectURL(file);
+      box.appendChild(el);
+    }
+    const note = document.createElement('p');
+    note.textContent = thumb && thumb.size
+      ? 'This cover will be used.'
+      : 'A cover frame is captured from the video when you save.';
+    box.appendChild(note);
+  }
+  function ugcRow(v, index, total) {
+    const thumb = v.thumb_url
+      ? `<img src="${esc(v.thumb_url)}" alt="">`
+      : '<span class="ugc-row-fallback" aria-hidden="true"></span>';
+    return `
+      <article class="ugc-row">
+        ${thumb}
+        <div>
+          <div class="card-top">
+            <strong>${esc(v.title)}</strong>
+            <span class="tag ${esc(v.status)}">${esc(v.status)}</span>
+            <span class="tag date">${esc(ugcLabel(v.category))}</span>
+            ${v.brand ? `<span class="meta">${esc(v.brand)}</span>` : ''}
+            <span class="meta">${v.has_video ? 'video file' : 'no video file'}</span>
+            ${v.external_url ? '<span class="meta">link attached</span>' : ''}
+          </div>
+          ${v.caption ? `<p class="ugc-row-caption">${esc(v.caption)}</p>` : ''}
+          <div class="card-actions">
+            <button class="btn small ghost" data-act="up" data-id="${v.id}" ${index === 0 ? 'disabled' : ''}>Move up</button>
+            <button class="btn small ghost" data-act="down" data-id="${v.id}" ${index === total - 1 ? 'disabled' : ''}>Move down</button>
+            <button class="btn small" data-act="edit" data-id="${v.id}">Edit</button>
+            ${v.status === 'published'
+              ? `<button class="btn small warn" data-act="unpub" data-id="${v.id}">Unpublish</button>`
+              : `<button class="btn small" data-act="pub" data-id="${v.id}">Publish</button>`}
+            <button class="btn small danger" data-act="del" data-id="${v.id}">Delete</button>
+          </div>
+        </div>
+      </article>`;
+  }
+  async function loadUgc() {
+    const token = ++ugcLoad;
+    const data = await api('/api/admin/ugc');
+    if (token !== ugcLoad) return;
+    ugcVideos = data.videos || [];
+    ugcCategories = data.categories || [];
+    const soon = $('#ugc-soon');
+    if (soon) soon.checked = !!data.coming_soon;
+    const list = $('#ugc-list');
+    list.innerHTML = ugcVideos.length
+      ? ugcVideos.map((v, i) => ugcRow(v, i, ugcVideos.length)).join('')
+      : '<p class="hint">No videos yet. Add your first film above. It stays a draft until you publish it.</p>';
+  }
+  async function buildUgcForm(form, publish) {
+    const videoInput = form.querySelector('input[name="video"]');
+    const thumbInput = form.querySelector('input[name="thumb"]');
+    const urlInput = form.querySelector('input[name="external_url"]');
+    const video = videoInput && videoInput.files[0];
+    const thumb = thumbInput && thumbInput.files[0];
+    const external = urlInput ? urlInput.value.trim() : '';
+    if (video && video.size > 100 * 1024 * 1024) throw new Error('That video is over 100 MB. Export a smaller file and try again.');
+    if (video && video.size && !/\.(mp4|mov|webm)$/i.test(video.name)) throw new Error('Use an MP4, MOV, or WebM video.');
+    if (thumb && thumb.size && !/\.(jpe?g|png|webp)$/i.test(thumb.name)) throw new Error('Cover images need to be JPG, PNG, or WEBP.');
+    if (external && !/^https:\/\//i.test(external)) throw new Error('Links need to start with https://');
+    const fd = new FormData(form);
+    if (!video || !video.size) fd.delete('video');
+    if (!thumb || !thumb.size) fd.delete('thumb');
+    if (urlInput) fd.set('external_url', external);
+    if (publish != null) fd.set('publish', publish ? '1' : '0');
+    else fd.delete('publish');
+    if (video && video.size && (!thumb || !thumb.size)) {
+      try {
+        const blob = await capturePoster(video);
+        if (blob) fd.set('thumb', blob, 'poster.jpg');
+      } catch { /* a cover is optional */ }
+    }
+    return fd;
+  }
+  function openUgcEdit(id) {
+    const v = ugcVideos.find(item => item.id === Number(id));
+    if (!v) return;
+    const options = ugcCategories.map(c =>
+      `<option value="${esc(c.slug)}"${c.slug === v.category ? ' selected' : ''}>${esc(c.label)}</option>`).join('');
+    const root = modal(`
+      <h3>Edit video</h3>
+      <p class="hint">${v.has_video ? 'A video file is saved.' : 'No video file yet.'}
+        ${v.has_thumb ? 'A cover image is saved.' : 'No cover image yet.'}
+        Upload a new file only to replace what is saved.</p>
+      <form id="ugc-edit-form" autocomplete="off">
+        <label>Title <input type="text" name="title" required maxlength="160" value="${esc(v.title)}"></label>
+        <label>Brand <input type="text" name="brand" maxlength="120" value="${esc(v.brand || '')}"></label>
+        <label>Category <select name="category" required>${options}</select></label>
+        <label>Caption <textarea name="caption" rows="3" maxlength="600">${esc(v.caption || '')}</textarea></label>
+        <label>Replace video <input name="video" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"></label>
+        <label>Replace cover <input name="thumb" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>
+        <label>Instagram, TikTok, or YouTube link
+          <input name="external_url" type="url" maxlength="500" value="${esc(v.external_url || '')}" placeholder="https://"></label>
+        <div class="ugc-progress" id="ugc-edit-progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span id="ugc-edit-bar"></span>
+        </div>
+        <p id="ugc-edit-status" role="status"></p>
+        <div class="card-actions">
+          <button class="btn" type="submit">Save changes</button>
+          <button class="btn ghost" type="button" data-close>Cancel</button>
+        </div>
+      </form>`, 'ugc-modal');
+    root.querySelector('[data-close]').addEventListener('click', closeModal);
+    root.querySelector('#ugc-edit-form').addEventListener('submit', async e => {
+      e.preventDefault();
+      if (ugcBusy) return;
+      const form = e.target;
+      const status = root.querySelector('#ugc-edit-status');
+      const external = form.querySelector('input[name="external_url"]').value.trim();
+      const video = form.querySelector('input[name="video"]').files[0];
+      if (!v.has_video && (!video || !video.size) && !external) {
+        status.textContent = 'Add a video file or an Instagram, TikTok, or YouTube link.';
+        status.className = 'err';
+        return;
+      }
+      ugcBusy = true;
+      form.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      const bar = root.querySelector('#ugc-edit-bar');
+      const wrap = root.querySelector('#ugc-edit-progress');
+      wrap.hidden = false;
+      status.className = '';
+      try {
+        const fd = await buildUgcForm(form, null);
+        status.textContent = 'Saving…';
+        await uploadForm(`/api/admin/ugc/${v.id}`, fd, bar, status);
+        closeModal();
+        await loadUgc();
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = 'err';
+        form.querySelectorAll('button').forEach(b => { b.disabled = false; });
+        wrap.hidden = true;
+      } finally {
+        ugcBusy = false;
+      }
+    });
+  }
+
+  const ugcForm = $('#ugc-form');
+  if (ugcForm) {
+    ugcForm.querySelector('input[name="video"]').addEventListener('change', showUgcPreview);
+    ugcForm.querySelector('input[name="thumb"]').addEventListener('change', showUgcPreview);
+    ugcForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (ugcBusy) return;
+      const status = $('#ugc-status');
+      const publish = !!(e.submitter && e.submitter.dataset.publish === '1');
+      const video = ugcForm.querySelector('input[name="video"]').files[0];
+      const external = ugcForm.querySelector('input[name="external_url"]').value.trim();
+      status.className = '';
+      if ((!video || !video.size) && !external) {
+        status.textContent = 'Add a video file or an Instagram, TikTok, or YouTube link.';
+        status.className = 'err';
+        return;
+      }
+      ugcBusy = true;
+      ugcForm.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      const bar = $('#ugc-progress-bar');
+      const wrap = $('#ugc-progress');
+      wrap.hidden = false;
+      bar.style.width = '0%';
+      try {
+        if (video && video.size && !ugcForm.querySelector('input[name="thumb"]').files[0]) {
+          status.textContent = 'Preparing a cover frame…';
+        }
+        const fd = await buildUgcForm(ugcForm, publish);
+        await uploadForm('/api/admin/ugc', fd, bar, status);
+        ugcForm.reset();
+        $('#ugc-preview').hidden = true;
+        $('#ugc-preview').replaceChildren();
+        status.textContent = publish
+          ? 'Published. It is on the UGC page now.'
+          : 'Saved as a draft. It stays off the public page until you publish it.';
+        status.className = 'ok';
+        await loadUgc();
+      } catch (err) {
+        status.textContent = err.message;
+        status.className = 'err';
+      } finally {
+        ugcBusy = false;
+        wrap.hidden = true;
+        ugcForm.querySelectorAll('button').forEach(b => { b.disabled = false; });
+      }
+    });
+  }
+  const ugcSoon = $('#ugc-soon');
+  if (ugcSoon) {
+    ugcSoon.addEventListener('change', async e => {
+      const on = e.target.checked;
+      const st = $('#ugc-soon-status');
+      st.textContent = 'Saving…';
+      st.className = 'hint';
+      try {
+        await post('/api/admin/ugc/settings', { coming_soon: on });
+        st.textContent = on
+          ? 'The Coming Soon banner is visible on the UGC page.'
+          : 'The Coming Soon banner is hidden. The portfolio grid is unchanged.';
+        st.className = 'hint ok';
+      } catch (err) {
+        e.target.checked = !on;
+        st.textContent = err.message;
+        st.className = 'hint err';
+      }
+    });
+  }
+  const ugcList = $('#ugc-list');
+  if (ugcList) {
+    ugcList.addEventListener('click', async e => {
+      const b = e.target.closest('button[data-act]');
+      if (!b || ugcBusy) return;
+      const id = Number(b.dataset.id);
+      try {
+        if (b.dataset.act === 'edit') { openUgcEdit(id); return; }
+        if (b.dataset.act === 'up') await post('/api/admin/ugc/reorder', { id, direction: 'up' });
+        if (b.dataset.act === 'down') await post('/api/admin/ugc/reorder', { id, direction: 'down' });
+        if (b.dataset.act === 'pub') await post(`/api/admin/ugc/${id}/publish`);
+        if (b.dataset.act === 'unpub') await post(`/api/admin/ugc/${id}/unpublish`);
+        if (b.dataset.act === 'del') {
+          if (!confirm('Delete this video permanently? The file will be removed from the server.')) return;
+          await del(`/api/admin/ugc/${id}`);
+        }
+        await loadUgc();
+      } catch (err) { alert(err.message); }
+    });
+  }
+
   loadMessages(); renderCal(); loadPosts(); loadPhotos();
+  loadUgc().catch(err => { const el = $('#ugc-list'); if (el) el.textContent = err.message; });
 })();
