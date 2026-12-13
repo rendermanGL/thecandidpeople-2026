@@ -35,7 +35,7 @@ h2 { font-size: 1.1rem; margin-bottom: .8rem; }
 .admin-logo { font-family: 'Cormorant Garamond', serif; font-size: 1.1rem; }
 .admin-logo span { font-family: 'DM Sans'; font-size: .65rem; letter-spacing: .3em; text-transform: uppercase; color: var(--brand); display: block; line-height: 1; }
 .admin-logo em { font-style: normal; color: var(--grey); font-family: 'DM Sans'; font-size: .8rem; }
-.admin-nav { display: flex; gap: .3rem; flex: 1; }
+.admin-nav { display: flex; gap: .3rem; flex: 1; flex-wrap: wrap; }
 .admin-nav button {
   background: none; border: 0; font: inherit; padding: .5rem 1rem; cursor: pointer;
   border-bottom: 2px solid transparent; color: var(--grey);
@@ -183,6 +183,57 @@ select, input, textarea { font: inherit; }
 }
 .pm-item:not(.hidden-photo) .pm-state { display: none; }
 
+/* UGC manager */
+.soon-row {
+  display: flex; align-items: flex-start; gap: .75rem;
+  background: #fff; border: 1px solid var(--line); padding: .9rem 1.05rem; margin-bottom: .4rem;
+  font-size: .92rem; cursor: pointer;
+}
+.soon-row input { width: 1.05rem; height: 1.05rem; margin-top: .2rem; accent-color: var(--brand); flex: none; }
+.soon-row strong { font-weight: 600; }
+.opt { color: var(--grey); font-weight: 400; }
+.ugc-form {
+  background: #fff; border: 1px solid var(--line); padding: 1.2rem 1.3rem 1.3rem; margin: 1rem 0 1.6rem;
+}
+.ugc-form h2 { margin-bottom: .9rem; }
+.ugc-form label { display: block; margin-bottom: .85rem; font-size: .9rem; }
+.ugc-form .two-col > label, .ugc-modal .two-col > label { min-width: 0; }
+.ugc-form input:not([type="file"]):not([type="checkbox"]),
+.ugc-form select, .ugc-form textarea,
+.ugc-modal input:not([type="file"]):not([type="checkbox"]),
+.ugc-modal select, .ugc-modal textarea {
+  display: block; width: 100%; box-sizing: border-box;
+  padding: .55rem .7rem; margin-top: .3rem; border: 1px solid var(--line); background: #fff; font: inherit;
+}
+.ugc-form input:focus, .ugc-form select:focus, .ugc-form textarea:focus,
+.ugc-modal input:focus, .ugc-modal select:focus, .ugc-modal textarea:focus { outline: none; border-color: var(--brand); }
+.ugc-form input[type="file"], .ugc-modal input[type="file"] { width: 100%; margin-top: .35rem; font: inherit; font-size: .85rem; }
+.ugc-preview[hidden], .ugc-progress[hidden] { display: none; }
+.ugc-preview { display: flex; align-items: flex-end; gap: .8rem; margin-bottom: .9rem; }
+.ugc-preview img, .ugc-preview video {
+  width: 84px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 4px; background: #1c1b1a;
+}
+.ugc-preview p { color: var(--grey); font-size: .85rem; }
+.ugc-progress { height: 8px; background: #EFE8DE; border-radius: 99px; overflow: hidden; margin: .2rem 0 .7rem; }
+.ugc-progress > span { display: block; height: 100%; width: 0; background: var(--brand); }
+.ugc-admin-list { display: flex; flex-direction: column; gap: .8rem; }
+.ugc-row {
+  display: grid; grid-template-columns: 72px 1fr; gap: .9rem; align-items: start;
+  background: #fff; border: 1px solid var(--line); padding: .75rem;
+}
+.ugc-row img, .ugc-row-fallback { width: 72px; aspect-ratio: 9 / 16; object-fit: cover; display: block; background: #EFE8DE; }
+.ugc-row-fallback { background: linear-gradient(160deg, #E7C3B2, #EFE8DE); }
+.ugc-row strong { word-break: break-word; }
+.ugc-row-caption { color: var(--grey); font-size: .9rem; margin-top: .25rem; }
+.tag.draft { background: #EFE8DE; color: #6E6A63; }
+.tag.published { background: #E6EBE0; color: #708B67; }
+.btn:disabled { opacity: .4; cursor: default; }
+.hint.ok, #ugc-status.ok { color: #708B67; }
+.hint.err, #ugc-status.err { color: #B94A48; }
+.ugc-modal { width: min(560px, 94vw); max-height: 90vh; overflow: auto; }
+.ugc-modal label { display: block; font-size: .9rem; margin: .75rem 0; }
+.ugc-modal h3 { font-family: 'Cormorant Garamond', serif; font-size: 1.45rem; }
+
 /* Modal */
 .modal-overlay { position: fixed; inset: 0; background: rgba(20,10,12,.45); display: flex; align-items: center; justify-content: center; z-index: 60; }
 .modal { background: #fff; padding: 1.6rem; width: min(430px, 92vw); border-top: 4px solid var(--brand); }
@@ -193,7 +244,13 @@ select, input, textarea { font: inherit; }
 .modal .card-actions { margin-top: 1rem; }
 
 @media (max-width: 700px) {
-  .admin-header { padding: .8rem 1rem; gap: .8rem; }
+  .admin-header { padding: .7rem 1rem; gap: .55rem 1rem; }
+  .admin-nav {
+    order: 3; flex: 1 0 100%;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .15rem;
+  }
+  .admin-nav button { padding: .4rem .2rem; font-size: .78rem; text-align: center; }
   .two-col { grid-template-columns: 1fr; }
   .admin-main { padding: 0 4vw 4rem; }
+  .ugc-row { grid-template-columns: 58px 1fr; }
 }
