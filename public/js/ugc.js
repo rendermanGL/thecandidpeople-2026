@@ -68,6 +68,11 @@
     const label = card.dataset.label || '';
     const brand = card.dataset.brand || '';
     const caption = card.dataset.caption || '';
+    const facts = [
+      ['Content style', card.dataset.style || ''],
+      ['Deliverables', card.dataset.deliverables || ''],
+      ['Skills', card.dataset.skills || '']
+    ].filter(([, value]) => value);
     const still = safeStill(card.dataset.poster || '');
     const src = safeMedia(card.dataset.src || '');
     const external = safeExternal(card.dataset.external || '');
@@ -95,13 +100,24 @@
     const heading = add('h2', null, title);
     heading.id = 'ugc-lb-title';
     copy.append(kicker, heading);
+    function appendFacts(example) {
+      if (!facts.length) return;
+      if (example) copy.appendChild(add('p', 'ugc-facts-label', 'Example context'));
+      const list = add('dl', 'ugc-facts');
+      for (const [name, value] of facts) {
+        list.append(add('dt', null, name), add('dd', null, value));
+      }
+      copy.appendChild(list);
+    }
     if (kind === 'placeholder') {
       copy.appendChild(add('p', null,
         'This card is a layout preview, not a published video. It shows how a vertical video will sit in the portfolio. Published videos replace these sample slots automatically.'));
       if (label) copy.appendChild(add('p', null, label));
+      appendFacts(true);
     } else if (kind === 'link') {
       if (brand) copy.appendChild(add('p', null, brand));
       if (caption) copy.appendChild(add('p', null, caption));
+      appendFacts(false);
       copy.appendChild(add('p', null, external
         ? `This video lives on ${platform(external)}.`
         : 'This video does not have a file attached yet.'));
@@ -115,6 +131,7 @@
     } else {
       if (brand) copy.appendChild(add('p', null, brand));
       if (caption) copy.appendChild(add('p', null, caption));
+      appendFacts(false);
       if (!src) copy.appendChild(add('p', null, 'This video could not be opened.'));
       if (external) {
         const link = add('a', null, `Also on ${platform(external)}`);

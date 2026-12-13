@@ -466,6 +466,9 @@
             ${v.external_url ? '<span class="meta">link attached</span>' : ''}
           </div>
           ${v.caption ? `<p class="ugc-row-caption">${esc(v.caption)}</p>` : ''}
+          ${[v.content_style, v.deliverables, v.skills].filter(Boolean).length
+            ? `<p class="ugc-row-caption">${esc([v.content_style, v.deliverables, v.skills].filter(Boolean).join(' · '))}</p>`
+            : ''}
           <div class="card-actions">
             <button class="btn small ghost" data-act="up" data-id="${v.id}" ${index === 0 ? 'disabled' : ''}>Move up</button>
             <button class="btn small ghost" data-act="down" data-id="${v.id}" ${index === total - 1 ? 'disabled' : ''}>Move down</button>
@@ -531,6 +534,12 @@
         <label>Brand <input type="text" name="brand" maxlength="120" value="${esc(v.brand || '')}"></label>
         <label>Category <select name="category" required>${options}</select></label>
         <label>Caption <textarea name="caption" rows="3" maxlength="600">${esc(v.caption || '')}</textarea></label>
+        <label>Content style <span class="opt">(optional)</span>
+          <input type="text" name="content_style" maxlength="160" value="${esc(v.content_style || '')}" placeholder="Recipe storytelling, product demo, unboxing"></label>
+        <label>Deliverables <span class="opt">(optional)</span>
+          <input type="text" name="deliverables" maxlength="160" value="${esc(v.deliverables || '')}" placeholder="30-sec vertical video"></label>
+        <label>Skills <span class="opt">(optional)</span>
+          <input type="text" name="skills" maxlength="240" value="${esc(v.skills || '')}" placeholder="Product placement, styling, preparation, editing"></label>
         <label>Replace video <input name="video" type="file" accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"></label>
         <label>Replace cover <input name="thumb" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"></label>
         <label>Instagram, TikTok, or YouTube link
