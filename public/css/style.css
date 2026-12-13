@@ -293,7 +293,13 @@ form input:focus, form select:focus, form textarea:focus { outline: none; border
   font-size: .68rem; font-weight: 600; letter-spacing: .18em; text-transform: uppercase;
   padding: .32rem .62rem; border-radius: 2px;
 }
-.ugc-banner h1 { font-size: clamp(2.3rem, 4.6vw, 3.45rem); max-width: 14ch; }
+.ugc-banner h1 { font-size: clamp(2.3rem, 4.6vw, 3.45rem); }
+.ugc-sub {
+  margin-top: .55rem; max-width: 40rem;
+  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500;
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem); line-height: 1.2; color: var(--ink);
+}
+.page-head .ugc-sub { margin-top: .2rem; }
 .ugc-lead { margin-top: .85rem; max-width: 38rem; color: var(--muted); font-size: 1.05rem; }
 .ugc-offers { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; margin: 1.15rem 0 1.4rem; }
 .ugc-offers li {
@@ -415,5 +421,6 @@ form input:focus, form select:focus, form textarea:focus { outline: none; border
   .story-hero { height: 60vh; }
   .jgrid { gap: 8px; }
   .ugc-banner { padding: 1.5rem 1.15rem 1.35rem; }
+  .ugc-sub span { display: block; }
   .ugc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 }

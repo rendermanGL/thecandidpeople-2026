@@ -155,7 +155,7 @@ app.get('/ugc', (req, res) => {
   }));
 });
 
-// Uploaded films stay in data/uploads/ugc. Range responses let players scrub.
+// Uploaded videos stay in data/uploads/ugc. Range responses let players scrub.
 app.get('/media/ugc/:filename', (req, res) => ugc.serveMedia(req, res));
 
 /* ---------------- Public APIs ---------------- */

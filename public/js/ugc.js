@@ -64,7 +64,7 @@
   function render(card) {
     clearPanel();
     const kind = card.dataset.kind;
-    const title = card.dataset.title || 'Film';
+    const title = card.dataset.title || 'Video';
     const label = card.dataset.label || '';
     const brand = card.dataset.brand || '';
     const caption = card.dataset.caption || '';
@@ -97,14 +97,14 @@
     copy.append(kicker, heading);
     if (kind === 'placeholder') {
       copy.appendChild(add('p', null,
-        'This card is a layout preview, not a published film. It shows how a vertical video will sit in the portfolio. Published films replace these sample slots automatically.'));
+        'This card is a layout preview, not a published video. It shows how a vertical video will sit in the portfolio. Published videos replace these sample slots automatically.'));
       if (label) copy.appendChild(add('p', null, label));
     } else if (kind === 'link') {
       if (brand) copy.appendChild(add('p', null, brand));
       if (caption) copy.appendChild(add('p', null, caption));
       copy.appendChild(add('p', null, external
-        ? `This film lives on ${platform(external)}.`
-        : 'This film does not have a file attached yet.'));
+        ? `This video lives on ${platform(external)}.`
+        : 'This video does not have a file attached yet.'));
       if (external) {
         const link = add('a', 'btn', `Watch on ${platform(external)}`);
         link.href = external;
@@ -115,7 +115,7 @@
     } else {
       if (brand) copy.appendChild(add('p', null, brand));
       if (caption) copy.appendChild(add('p', null, caption));
-      if (!src) copy.appendChild(add('p', null, 'This film could not be opened.'));
+      if (!src) copy.appendChild(add('p', null, 'This video could not be opened.'));
       if (external) {
         const link = add('a', null, `Also on ${platform(external)}`);
         link.href = external;

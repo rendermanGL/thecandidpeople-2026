@@ -489,7 +489,7 @@
     const list = $('#ugc-list');
     list.innerHTML = ugcVideos.length
       ? ugcVideos.map((v, i) => ugcRow(v, i, ugcVideos.length)).join('')
-      : '<p class="hint">No videos yet. Add your first film above. It stays a draft until you publish it.</p>';
+      : '<p class="hint">No videos yet. Add your first video above. It stays a draft until you publish it.</p>';
   }
   async function buildUgcForm(form, publish) {
     const videoInput = form.querySelector('input[name="video"]');
